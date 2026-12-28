@@ -15,6 +15,13 @@
       "when": 1793739487516,
       "tag": "0001_submission_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798102268838,
+      "tag": "0002_aptitude_tests",
+      "breakpoints": true
     }
   ]
 }

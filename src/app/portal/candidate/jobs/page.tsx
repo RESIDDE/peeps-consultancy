@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { and, eq, inArray } from "drizzle-orm";
 import { Briefcase, MapPin } from "lucide-react";
 import { db } from "@/db";
-import { applications, vacancies } from "@/db/schema";
+import { applications, aptitudeTests, vacancies } from "@/db/schema";
 import { PortalPageHeader, PortalTag } from "@/components/portal/portal-kit";
+import { testLink } from "@/components/aptitude/test-state";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { applyToVacancy } from "@/server/actions/portal";
@@ -21,10 +23,19 @@ export default async function JobsPage() {
       .select()
       .from(vacancies)
       .where(and(eq(vacancies.published, true), inArray(vacancies.status, OPEN_VACANCY_STATUSES))),
-    db.select({ vacancyId: applications.vacancyId }).from(applications).where(eq(applications.candidateId, c.id)),
+    db
+      .select({
+        id: applications.id,
+        vacancyId: applications.vacancyId,
+        stage: applications.stage,
+        test: { status: aptitudeTests.status, score: aptitudeTests.score, passed: aptitudeTests.passed },
+      })
+      .from(applications)
+      .leftJoin(aptitudeTests, eq(aptitudeTests.applicationId, applications.id))
+      .where(eq(applications.candidateId, c.id)),
   ]);
 
-  const applied = new Set(mine.map((m) => m.vacancyId));
+  const applied = new Map(mine.map((m) => [m.vacancyId, m]));
   const ranked = open.map((v) => ({ v, score: scoreMatch(c, v).total })).sort((a, b) => b.score - a.score);
 
   return (
@@ -45,7 +56,10 @@ export default async function JobsPage() {
         </div>
       ) : (
         <ul className="grid gap-6 md:grid-cols-2">
-          {ranked.map(({ v, score }) => (
+          {ranked.map(({ v, score }) => {
+            const mineHere = applied.get(v.id);
+            const test = mineHere && testLink({ ...mineHere, vacancyStatus: v.status });
+            return (
             <li
               key={v.id}
               className="flex flex-col justify-between rounded-[7px] border border-border bg-card/60 p-6 md:p-7 backdrop-blur-xs transition-colors hover:border-foreground/30"
@@ -113,7 +127,14 @@ export default async function JobsPage() {
                   {v.deadline ? `Closes ${formatDate(v.deadline)}` : "Ongoing selection"}
                 </span>
 
-                {applied.has(v.id) ? (
+                {mineHere && test?.due ? (
+                  <Link
+                    href={`/portal/candidate/tests/${mineHere.id}`}
+                    className="inline-flex h-8 items-center rounded-[5px] bg-foreground px-3 font-mono text-xs uppercase tracking-wider text-background transition-opacity hover:opacity-90"
+                  >
+                    {test.label}
+                  </Link>
+                ) : mineHere ? (
                   <PortalTag variant="solid">Application Submitted</PortalTag>
                 ) : (
                   <ActionForm action={applyToVacancy}>
@@ -129,7 +150,8 @@ export default async function JobsPage() {
                 )}
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </>

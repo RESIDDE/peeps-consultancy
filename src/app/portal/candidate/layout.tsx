@@ -14,6 +14,7 @@ export default async function CandidatePortalLayout({ children }: { children: Re
         { href: "/portal/candidate", label: "Dashboard", exact: true },
         { href: "/portal/candidate/profile", label: "My profile" },
         { href: "/portal/candidate/jobs", label: "Opportunities" },
+        { href: "/portal/candidate/tests", label: "Aptitude tests" },
       ]}
     >
       {children}
