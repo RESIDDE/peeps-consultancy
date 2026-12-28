@@ -8,6 +8,7 @@ import { KeyValue, PageHeader, Panel } from "@/components/peeps/blocks";
 import { CheckStatusBadge, ClassificationBadge, LadderBar, StageBadge } from "@/components/peeps/stage";
 import { ScoreGrid } from "@/components/peeps/scores";
 import { AssessmentDialog, CheckDialog, ClassificationForm } from "@/components/console/talent-forms";
+import { AptitudePanel } from "@/components/console/aptitude-panel";
 import { DocumentsPanel, NotesPanel, TimelinePanel } from "@/components/console/panels";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -173,6 +174,8 @@ export default async function CandidateRecord({ params }: { params: Promise<{ id
               </div>
             )}
           </Panel>
+
+          <AptitudePanel candidateId={c.id} />
 
           <Panel title="Classification" description="Entry · Competent · Experienced · Specialist, with a written rationale">
             <ClassificationForm candidateId={c.id} classification={c.classification} rationale={c.classificationRationale} />

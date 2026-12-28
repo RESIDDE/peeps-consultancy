@@ -21,6 +21,8 @@ export interface PipelineItem {
   pepId: string;
   qualityStage: string;
   salaryMin: number | null;
+  testScore: number | null;
+  testPassed: boolean | null;
 }
 
 export function PipelineCard({ item, salaryMid }: { item: PipelineItem; salaryMid: number | null }) {
@@ -45,6 +47,11 @@ export function PipelineCard({ item, salaryMid }: { item: PipelineItem; salaryMi
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <StageBadge stage={item.qualityStage} className="text-[10px]" />
         {item.origin === "applied" && <span className="text-[10px] text-muted-foreground">Applied</span>}
+        {item.testScore != null && (
+          <span className={item.testPassed ? "text-[10px] font-medium text-success" : "text-[10px] font-medium text-warning"}>
+            Test {item.testScore}%
+          </span>
+        )}
       </div>
       {item.employerDecision && <p className="mt-2 rounded-md bg-gold-soft px-2 py-1 text-[11px]">Client: {item.employerDecision}</p>}
       {!placed && (

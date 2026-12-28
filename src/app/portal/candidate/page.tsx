@@ -2,7 +2,7 @@ import Link from "next/link";
 import { and, count, eq } from "drizzle-orm";
 import { ArrowRight, ArrowUpRight, BadgeCheck, CheckCircle2, FileText, Sparkles } from "lucide-react";
 import { db } from "@/db";
-import { applications, documents, employers, vacancies, verificationChecks } from "@/db/schema";
+import { applications, aptitudeTests, documents, employers, vacancies, verificationChecks } from "@/db/schema";
 import {
   PortalCandidateLadder,
   PortalMarkRule,
@@ -16,6 +16,7 @@ import { Field } from "@/components/ui/field";
 import { Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requestCareerService } from "@/server/actions/portal";
+import { testLink } from "@/components/aptitude/test-state";
 import { currentCandidate } from "@/server/portal";
 import { nextStep, STAGE_META, type CheckRecord, type Stage } from "@/lib/quality";
 import { SHORTLISTED_OR_LATER } from "@/lib/pipeline";
@@ -54,10 +55,13 @@ export default async function CandidateDashboard({ searchParams }: { searchParam
         title: vacancies.title,
         employer: employers.name,
         city: vacancies.city,
+        vacancyStatus: vacancies.status,
+        test: { status: aptitudeTests.status, score: aptitudeTests.score, passed: aptitudeTests.passed },
       })
       .from(applications)
       .innerJoin(vacancies, eq(vacancies.id, applications.vacancyId))
       .innerJoin(employers, eq(employers.id, vacancies.employerId))
+      .leftJoin(aptitudeTests, eq(aptitudeTests.applicationId, applications.id))
       .where(eq(applications.candidateId, c.id)),
     db.select({ n: count() }).from(documents).where(and(eq(documents.candidateId, c.id))),
   ]);
@@ -72,6 +76,7 @@ export default async function CandidateDashboard({ searchParams }: { searchParam
 
   const { next, missing } = nextStep(ev);
   const completeness = profileCompleteness(c, docCount);
+  const due = apps.filter((a) => testLink(a)?.due);
 
   return (
     <>
@@ -113,6 +118,24 @@ export default async function CandidateDashboard({ searchParams }: { searchParam
           </div>
         }
       />
+
+      {due.length > 0 && (
+        <div className="mb-10 flex flex-col gap-4 rounded-[7px] border border-primary/40 bg-primary/10 p-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-display text-xl tracking-[-0.03em]">
+              {due.length === 1 ? `Take your aptitude test for ${due[0].title}` : `You have ${due.length} aptitude tests to take`}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">Pass it and you move on to a personal interview with PEEPs.</p>
+          </div>
+          <Link
+            href={due.length === 1 ? `/portal/candidate/tests/${due[0].id}` : "/portal/candidate/tests"}
+            className="inline-flex shrink-0 items-center gap-2 rounded-[7px] bg-foreground px-4 py-2.5 font-mono text-xs uppercase tracking-wider text-background transition-opacity hover:opacity-90"
+          >
+            {due.length === 1 ? testLink(due[0])!.label : "See your tests"}
+            <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* Studio Metric & Status Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-10">
@@ -255,6 +278,7 @@ export default async function CandidateDashboard({ searchParams }: { searchParam
                 {apps.map((a, i) => {
                   const statusInfo = APP_STATUS[a.stage] ?? { label: a.stage, variant: "default" as const };
                   const isShortlisted = SHORTLISTED_OR_LATER.includes(a.stage as never);
+                  const test = testLink(a);
 
                   return (
                     <li key={a.id} className="p-5 transition-colors hover:bg-muted/30">
@@ -277,7 +301,12 @@ export default async function CandidateDashboard({ searchParams }: { searchParam
                             · {a.city} · Applied {formatDate(a.createdAt)}
                           </p>
                         </div>
-                        <div className="shrink-0">
+                        <div className="flex shrink-0 flex-wrap items-center gap-3">
+                          {test && (
+                            <Link href={`/portal/candidate/tests/${a.id}`} className="text-sm font-medium text-primary underline-offset-4 hover:underline">
+                              {test.label}
+                            </Link>
+                          )}
                           <PortalTag variant={statusInfo.variant}>
                             {statusInfo.label}
                           </PortalTag>

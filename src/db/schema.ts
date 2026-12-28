@@ -1,3 +1,4 @@
+import type { AptitudeAnswers, AptitudeQuestion, AptitudeReport, AptitudeStatus } from "@/lib/aptitude";
 import { boolean, customType, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core";
 
 const id = () =>
@@ -289,6 +290,45 @@ export const applications = pgTable(
   (t) => [uniqueIndex("applications_pair_idx").on(t.vacancyId, t.candidateId)],
 );
 
+/**
+ * The AI-written aptitude test a candidate sits for one application. One row per
+ * application, so one attempt; staff can clear it to allow another.
+ *
+ * `questions` holds the answer key. Never pass a row to a client component: send
+ * `publicQuestions()` from `lib/aptitude.ts` instead.
+ */
+export const aptitudeTests = pgTable(
+  "aptitude_tests",
+  {
+    id: id(),
+    applicationId: text("application_id")
+      .notNull()
+      .unique()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    candidateId: text("candidate_id")
+      .notNull()
+      .references(() => candidates.id, { onDelete: "cascade" }),
+    status: text("status").$type<AptitudeStatus>().notNull().default("preparing"),
+    /** When the current AI call (writing or marking) began, so two can't run at once. */
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    questions: json<AptitudeQuestion[]>("questions").notNull().default([]),
+    answers: json<AptitudeAnswers>("answers").notNull().default({}),
+    score: integer("score"),
+    passed: boolean("passed"),
+    report: json<AptitudeReport>("report"),
+    model: text("model"),
+    /** The candidate's agreement to their CV and answers being processed by an AI service. */
+    aiConsentAt: timestamp("ai_consent_at", { withTimezone: true }).notNull(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    gradedAt: timestamp("graded_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("aptitude_tests_candidate_idx").on(t.candidateId)],
+);
+
 export interface PlacementFeedback {
   suitable: "yes" | "partly" | "no";
   strengths: string;
@@ -431,4 +471,5 @@ export type Partner = typeof partners.$inferSelect;
 export type Enquiry = typeof enquiries.$inferSelect;
 export type NewEnquiry = typeof enquiries.$inferInsert;
 export type VerificationCheck = typeof verificationChecks.$inferSelect;
+export type AptitudeTest = typeof aptitudeTests.$inferSelect;
 export type Assessment = typeof assessments.$inferSelect;

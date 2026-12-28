@@ -116,7 +116,7 @@ export const applyToVacancy = guard(async (_: ActionState, fd: FormData) => {
     ],
   });
 
-  return ok("Application sent. A PEEPs consultant will review it against the vacancy.");
+  return ok("Application sent. Next, take your aptitude test for this role.");
 });
 
 export const requestCareerService = guard(async (_: ActionState, fd: FormData) => {

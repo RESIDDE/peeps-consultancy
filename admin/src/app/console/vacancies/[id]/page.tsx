@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { eq, ne } from "drizzle-orm";
 import { FileText, Sparkles } from "lucide-react";
 import { db } from "@/db";
-import { applications, candidates, employers, vacancies } from "@/db/schema";
+import { applications, aptitudeTests, candidates, employers, vacancies } from "@/db/schema";
 import { KeyValue, PageHeader, Panel } from "@/components/peeps/blocks";
 import { NotesPanel, TimelinePanel } from "@/components/console/panels";
 import { PipelineCard, type PipelineItem } from "@/components/console/pipeline-card";
@@ -52,9 +52,12 @@ export default async function VacancyDetail({ params }: { params: Promise<{ id: 
         pepId: candidates.pepId,
         qualityStage: candidates.stage,
         salaryMin: candidates.salaryMin,
+        testScore: aptitudeTests.score,
+        testPassed: aptitudeTests.passed,
       })
       .from(applications)
       .innerJoin(candidates, eq(candidates.id, applications.candidateId))
+      .leftJoin(aptitudeTests, eq(aptitudeTests.applicationId, applications.id))
       .where(eq(applications.vacancyId, id)),
     db.select().from(candidates).where(ne(candidates.stage, "placed")),
   ]);
