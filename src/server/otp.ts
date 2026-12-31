@@ -33,14 +33,9 @@ export async function codeSentRecently(email: string): Promise<boolean> {
   return !!row;
 }
 
-/**
- * Issue and email a sign-in code to an address with no account, for registration.
- *
- * The public route won't send to unknown addresses (sign-ups are off there), so this uses
- * the server-only call that creates the code, and sends it here. Registration then creates
- * the account and redeems the code with `signInEmailOTP`, which proves the address.
- */
-export async function sendRegistrationCode(email: string): Promise<void> {
+// Better Auth catches delivery errors in its sendVerificationOTP callback.
+// Generate and store the hashed code through Better Auth, then await Resend here.
+async function sendCode(email: string): Promise<void> {
   const otp = await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
   await sendEmail(signInCodeEmail(email, otp, OTP_MINUTES));
 }
@@ -55,15 +50,17 @@ export async function sendRegistrationCode(email: string): Promise<void> {
  * With one, the account is created and the code redeemed against it before anything else
  * is written, so an account only survives if the address is proven.
  */
-export async function sendCodeStep(email: string): Promise<ActionState> {
+export async function sendCodeStep(email: string, purpose: "registration" | "sign-in" = "registration"): Promise<ActionState> {
   if (await codeSentRecently(email)) {
-    return fail("We sent a code less than a minute ago. Check your inbox, or wait a minute for a new one.");
+    // A record means an attempt, even if the provider rejected it.
+    if (purpose === "sign-in") return ok("Check your inbox.", email);
+    return fail("A code was requested recently. Check your inbox or wait a minute before retrying.");
   }
   try {
-    await sendRegistrationCode(email);
+    await sendCode(email);
   } catch (e) {
     console.error(e);
-    return fail("We couldn't send a code just now. Please try again.");
+    return fail("We couldn't send a code just now. Please try again in one minute.");
   }
   return ok("Code sent.", email);
 }

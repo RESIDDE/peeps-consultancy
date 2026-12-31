@@ -16,7 +16,7 @@ import { issuePepId } from "../pep";
 import { logActivity } from "../activity";
 import { recordSubmissionQuietly } from "../intake";
 import { otpMessage } from "../otp-message";
-import { codeFrom, codeSentRecently, createVerifiedLogin, sendCodeStep } from "../otp";
+import { codeFrom, createVerifiedLogin, sendCodeStep } from "../otp";
 import { fieldErrors, int, str, zEmail, zPhone, zRequired } from "../forms";
 
 const EMAIL_TAKEN = "An account with this email already exists. Try signing in.";
@@ -72,7 +72,7 @@ export async function requestSignInCode(_: ActionState, fd: FormData): Promise<A
   if (!LOOKS_LIKE_EMAIL.test(email)) return fail("Enter a valid email address.");
 
   const role = await roleOf(email);
-  if (!role || !isAudience(role)) return ok("Code sent.", email);
+  if (!role || !isAudience(role)) return ok("Check your inbox.", email);
   const page = str(fd, "audience");
   if (isAudience(page) && page !== role) {
     (await cookies()).set(SIGN_IN_EMAIL_COOKIE, email, {
@@ -89,17 +89,7 @@ export async function requestSignInCode(_: ActionState, fd: FormData): Promise<A
     };
   }
 
-  // One code a minute per address; the code sent a moment ago still works.
-  if (await codeSentRecently(email)) return ok("Code sent.", email);
-  try {
-    await auth.api.sendVerificationOTP({ body: { email, type: "sign-in" }, headers: await headers() });
-  } catch (e) {
-    // Rate limiting is the one refusal worth explaining; anything else stays generic.
-    if (e instanceof APIError && e.status === "TOO_MANY_REQUESTS") return fail("Too many codes requested. Wait a minute and try again.");
-    console.error(e);
-    return fail("We couldn't send a code just now. Please try again.");
-  }
-  return ok("Code sent.", email);
+  return sendCodeStep(email, "sign-in");
 }
 
 /**

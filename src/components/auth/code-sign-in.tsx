@@ -146,13 +146,14 @@ export function CodeSignIn({
       <div className="grid gap-2 text-xs leading-relaxed text-muted-foreground">
         <form action={sendAction}>
           <input type="hidden" name="email" value={email} />
+          {audience && <input type="hidden" name="audience" value={audience} />}
           <input type="hidden" name="intent" value="resend" />
           {/* Remounted by each code that goes out, which restarts its countdown. */}
           <ResendButton key={sent.at} seconds={resendSeconds} />
         </form>
-        <p>Can&apos;t find the email? Check your spam or promotions folder.</p>
+        <p>If this email is registered, check your inbox and spam folder. You can request a code once a minute.</p>
         <p aria-live="polite" className="text-foreground">
-          {sent.resent ? "A new code is on its way. Use the most recent one." : ""}
+          {sent.resent ? "Check your inbox and use the most recent code." : ""}
         </p>
       </div>
     </div>

@@ -43,7 +43,7 @@ export function SentTo({ email, onChange, changeLabel }: { email: string; onChan
   return (
     <div className="flex items-center justify-between gap-4 rounded-[7px] border border-border px-4 py-3">
       <div className="min-w-0">
-        <p className="text-xs text-muted-foreground">Code sent to</p>
+        <p className="text-xs text-muted-foreground">Email address</p>
         <p className="truncate text-[0.95rem] font-medium">{email}</p>
       </div>
       <button

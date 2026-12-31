@@ -25,21 +25,23 @@ export async function sendEmail(email: Email): Promise<void> {
     console.info(`\n[email] to ${email.to} · ${email.subject}\n${email.text}\n`);
   }
 
-  const key = process.env.RESEND_API_KEY;
+  const key = process.env.RESEND_API_KEY?.trim();
   if (!key) {
-    if (process.env.NODE_ENV === "production") console.error("[email] RESEND_API_KEY is not set; nothing was sent.");
+    if (process.env.NODE_ENV !== "development") throw new Error("[email] Missing RESEND_API_KEY");
     return;
   }
 
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(10000),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: process.env.RESEND_FROM || FALLBACK_FROM, ...email, to: [email.to] }),
+    body: JSON.stringify({ from: process.env.RESEND_FROM?.trim() || FALLBACK_FROM, ...email, to: [email.to] }),
   });
-  if (!res.ok) {
-    // Logged, never thrown: the caller must not reveal to the visitor whether a send
-    // failed, or the sign-in form would leak which emails have accounts.
-    console.error(`[email] Resend refused the message (${res.status}): ${await res.text()}`);
+  // Keep addresses, codes and raw provider responses out of the logs.
+  const result = await res.json().catch(() => null);
+  if (!res.ok || typeof result?.id !== "string" || !result.id) {
+    const reason = /^[a-z_]{1,64}$/.test(result?.name ?? "") ? result.name : "unexpected_response";
+    throw new Error(`[email] Resend failed (${res.status}, ${reason})`);
   }
 }
 
